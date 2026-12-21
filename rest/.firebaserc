@@ -1,0 +1,19 @@
+{
+  "projects": {
+    "default": "kings-cafe-and-restaurant",
+    "rest-demo": "dzital-rest-demo",
+    "dzital-rest-demo": "angulardemo-afbca",
+    "rjy-rest": "dzital-restaurant",
+    "dzital-rest": "dzital-rest-demo",
+    "angular-rest": "angulardemo-afbca",
+    "wheels-drive": "wheelsdriveinn-8c195",
+    "raj_rest": "dzital-restaurant",
+    "angular-sunny": "angulardemo-afbca",
+    "rest-mydemo": "dzital-rest-demo",
+    "rest-demo-rest": "dzital-rest-demo",
+    "cloud-biryani-vzm": "cloud-biryani-vzm"
+  },
+  "targets": {},
+  "etags": {},
+  "dataconnectEmulatorConfig": {}
+}
