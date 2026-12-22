@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { API_BASE } from "../api/config";
 import { FaTable, FaSearch } from "react-icons/fa";
 import { MdAdd } from "react-icons/md";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 // A real seated table is named "Table ..." (Table 1a, Table 2b, etc.).
@@ -57,6 +57,18 @@ function SelfOrderByOtp() {
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
 
   const { clientCode } = useParams();
+  const location = useLocation();
+const { urlRoom, urlService } = useMemo(() => {
+  const params = new URLSearchParams(location.search);
+  return {
+    urlRoom: (params.get("room") || params.get("room_no") || "").trim(),
+    urlService: (params.get("service") || "").trim(),
+  };
+}, [location.search]);
+
+const displayTableLabel = urlRoom
+  ? `ROOM ${urlRoom}`
+  : selectedTable?.name || lockedTable?.tableName || "";
   const [branch, setBranch] = useState("");
 
   /* ============================================================
@@ -539,10 +551,11 @@ const handleSelectTable = (table) => {
       alert("Select your table first, then tap Track My Order.");
       return;
     }
+    const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
     navigate(
       `/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(
         trackName
-      )}`
+      )}${qs}`
     );
   };
 
@@ -616,12 +629,14 @@ const handleSelectTable = (table) => {
         mobile: verifiedMobile,
         customer_name: verifiedName,
         service_type_name: selectedTable.service_type_name || "Dine In",
+        room_no: urlRoom || "",
       }));
 
+      const roomQuery = urlRoom ? `&room_no=${encodeURIComponent(urlRoom)}` : "";
       const res = await fetch(
         `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&username=${username || "self_order"}&branch=${branch}&order_ref=${orderRef}&mobile=${verifiedMobile}&customer_name=${encodeURIComponent(verifiedName)}&source=self_order&self_order=1&otp_token=${otpToken}&service_type_name=${encodeURIComponent(
           selectedTable.service_type_name || "Dine In"
-        )}&client_code=${clientCode}`,
+        )}&client_code=${clientCode}${roomQuery}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -951,10 +966,10 @@ const handleSelectTable = (table) => {
                 <FaTable className="text-emerald-700" />
                 <div>
                   <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide leading-none">
-                    Your Table
+                    {urlRoom ? "Your Room" : "Your Table"}
                   </div>
                   <div className="text-sm font-black text-emerald-950 mt-0.5">
-                    {selectedTable.name}
+                    {displayTableLabel}
                   </div>
                 </div>
               </div>

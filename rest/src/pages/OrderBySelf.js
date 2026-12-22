@@ -24,8 +24,11 @@ function OrderBySelf() {
   const { clientCode, tableName } = useParams();
 
   // ✅ service type carried by the table QR (?service=...)
-  const [searchParams] = useSearchParams();
+const [searchParams] = useSearchParams();
   const serviceParam = searchParams.get("service") || "";
+const urlRoom = (searchParams.get("room") || searchParams.get("room_no") || "").trim();
+  const displayTableName = selectedTable?.name || tableName || "";
+  const displayRoomLabel = urlRoom ? `ROOM ${urlRoom}` : "";
   const sameSvc = (a, b) =>
     String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
@@ -284,7 +287,8 @@ function OrderBySelf() {
           try {
             localStorage.removeItem(`selfOrderTableLock:${clientCode}`);
           } catch {}
-          navigate(`/order-page/${encodeURIComponent(clientCode)}`, {
+          const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
+          navigate(`/order-page/${encodeURIComponent(clientCode)}${qs}`, {
             replace: true,
           });
         }
@@ -379,7 +383,7 @@ function OrderBySelf() {
     }
 
     try {
-      const payload = kotItems.map((item) => ({
+const payload = kotItems.map((item) => ({
         table_name: selectedTable.name,
         item_name: item.name,
         item_qty: item.quantity,
@@ -387,18 +391,20 @@ function OrderBySelf() {
         item_price: item.price,
         branch: branch,
         service_type_name: selectedTable.service_type_name || "Dine In",
+        room_no: urlRoom || "",
       }));
 
       setProcessing(true);
 
       const orderRef = generateOrderRef();
+      const roomQuery = urlRoom ? `&room_no=${encodeURIComponent(urlRoom)}` : "";
 
       const res = await fetch(
         `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&username=self_order&branch=${encodeURIComponent(
           branch
         )}&order_ref=${orderRef}&service_type_name=${encodeURIComponent(
           selectedTable.service_type_name || "Dine In"
-        )}&client_code=${encodeURIComponent(clientCode)}`,
+        )}&client_code=${encodeURIComponent(clientCode)}${roomQuery}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -429,7 +435,10 @@ function OrderBySelf() {
       setTimeout(() => {
         setProcessing(false);
         setSuccessMessage("");
-        navigate(`/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(selectedTable.name)}`);
+       const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
+        navigate(
+          `/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(selectedTable.name)}${qs}`
+        );
       }, 2000);
     } catch (error) {
       console.error("Error sending KOT to server:", error);
@@ -522,24 +531,28 @@ function OrderBySelf() {
 
       {selectedTable ? (
         <>
-          {/* TOP BAR */}
+{/* TOP BAR */}
           <div className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm px-4 py-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <FaTable className="text-emerald-700 shrink-0" />
               <div className="min-w-0">
                 <div className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide leading-none">
-                  Your Table
+                  {urlRoom ? "Your Table & Room" : "Your Table"}
                 </div>
                 <div className="text-sm font-black text-gray-900 truncate">
-                  {selectedTable.name}
+                  {displayTableName}
+                  {displayRoomLabel ? ` · ${displayRoomLabel}` : ""}
                 </div>
               </div>
             </div>
             <button
               className="shrink-0 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-extrabold transition cursor-pointer shadow-sm"
-              onClick={() =>
-                navigate(`/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(selectedTable.name)}`)
-              }
+              onClick={() => {
+                const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
+                navigate(
+                  `/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(selectedTable.name)}${qs}`
+                );
+              }}
             >
               Track My Order
             </button>

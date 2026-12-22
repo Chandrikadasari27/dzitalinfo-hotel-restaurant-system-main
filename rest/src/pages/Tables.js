@@ -23,6 +23,7 @@ function Tables() {
   const [modal, setModal] = useState({ open: false, type: "add", row: null });
   const [deleteModal, setDeleteModal] = useState({ open: false, row: null });
   const [qrModal, setQrModal] = useState({ open: false, row: null });
+  const [qrRoom, setQrRoom] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { loginType: rawLoginType, branch, clientCode } = useAuth();
   const loginType = Number(rawLoginType || 0);
@@ -53,15 +54,16 @@ function Tables() {
       console.error("Error fetching branches:", err);
     }
   };
-  
-    const fetchServices = async () => {
+
+  const fetchServices = async () => {
     try {
       const [resServices] = await Promise.all([
-        fetch(`${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=service_types`), // ✅ Fetching
+        fetch(`${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=service_types`),
       ]);
-      
       setServiceTypes(await resServices.json());
-    } catch (err) { console.error(err); }
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const fetchTables = async () => {
@@ -71,7 +73,7 @@ function Tables() {
         `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=get&table=tables`,
       );
       const result = await res.json();
-     const formatted = result.map((item, index) => ({
+      const formatted = result.map((item, index) => ({
         sno: item.id,
         srno: index + 1,
         name: item.table_name,
@@ -79,7 +81,7 @@ function Tables() {
         additional_charge_amount: item.additional_charge_amount,
         charge_type: item.charge_type ?? "1", // 1=Percentage, 0=Amount
         branch_id: item.branch_id,
-		service_type: item.service_type_name,
+        service_type: item.service_type_name,
         branch_name: item.branch || "",
         status: item.active_status === "1" ? "Active" : "Inactive",
         show_qr: item.show_qr ?? "1",
@@ -105,7 +107,7 @@ function Tables() {
   useEffect(() => {
     fetchBranches();
     fetchTables();
-	fetchServices();
+    fetchServices();
   }, []);
 
   const toggleSelectOne = (sno) => {
@@ -125,52 +127,63 @@ function Tables() {
     }
   };
 
-
   const toggleOnlineOrder = async (row) => {
-  const newVal = row.online_order === "1" ? "0" : "1";
+    const newVal = row.online_order === "1" ? "0" : "1";
 
-  const payload = {
-    id: row.sno,
-    table_name: row.name,
-    service_type_name: row.service_type,
-    active_status: row.status === "Active" ? "1" : "0",
-    branch: row.branch_name,
-    charge_type: row.charge_type,
-    additional_charge_per: row.additional_charge_per,
-    additional_charge_amount: row.additional_charge_amount,
-    show_qr: row.show_qr,
-    online_order: newVal,
-  };
+    const payload = {
+      id: row.sno,
+      table_name: row.name,
+      service_type_name: row.service_type,
+      active_status: row.status === "Active" ? "1" : "0",
+      branch: row.branch_name,
+      charge_type: row.charge_type,
+      additional_charge_per: row.additional_charge_per,
+      additional_charge_amount: row.additional_charge_amount,
+      show_qr: row.show_qr,
+      online_order: newVal,
+    };
 
-  // instant UI update
-  setData((prev) =>
-    prev.map((d) => (d.sno === row.sno ? { ...d, online_order: newVal } : d))
-  );
-
-  try {
-    const res = await fetch(
-      `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=tables&transac=update`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }
+    // instant UI update
+    setData((prev) =>
+      prev.map((d) => (d.sno === row.sno ? { ...d, online_order: newVal } : d))
     );
-    const result = await res.json();
-    if (result.status !== "updated") {
-      alert("Error: " + result.message);
+
+    try {
+      const res = await fetch(
+        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=tables&transac=update`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await res.json();
+      if (result.status !== "updated") {
+        alert("Error: " + result.message);
+        fetchTables(); // revert
+      }
+    } catch (err) {
+      console.error(err);
       fetchTables(); // revert
     }
-  } catch (err) {
-    console.error(err);
-    fetchTables(); // revert
-  }
-};
+  };
 
-  // ✅ Table QR link — carries table name AND service type
-  const buildOrderLink = (row) =>
-    `${window.location.origin}/dzitalinfo-restaurant/order-self/${encodeURIComponent(clientCode)}/${encodeURIComponent(row.name)}?service=${encodeURIComponent(row.service_type || "")}`;
+// ✅ Table QR link — matches router basename (/ in Codespaces, subpath in prod) + optional room param
+  const basePath = window.location.hostname.endsWith(".app.github.dev")
+    ? ""
+    : "/dzitalinfo-hotel-restaurant-system/rest";
 
+  const buildOrderLink = (row, roomOverride = qrRoom) => {
+    const base = `${window.location.origin}${basePath}/order-self/${encodeURIComponent(
+      clientCode || ""
+    )}/${encodeURIComponent(row?.name || "")}`;
+    const params = new URLSearchParams();
+    if (row?.service_type) params.set("service", row.service_type);
+    const cleanRoom = String(roomOverride ?? "").trim();
+    if (cleanRoom) params.set("room", cleanRoom);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
 
   const columns = useMemo(
     () => {
@@ -213,7 +226,6 @@ function Tables() {
               : `${row.original.additional_charge_per || 0}%`,
         },
         { Header: "Branch", accessor: "branch_name" },
-                
         { Header: "Status", accessor: "status" },
         {
           Header: "Online Order",
@@ -239,20 +251,16 @@ function Tables() {
           },
         },
       );
-  
 
-      
-
-
-      // 👇 NEW: inline QR code column
-        cols.push({
+      // 👇 inline QR code column
+      cols.push({
         Header: "QR Code",
         id: "qr_inline",
         Cell: ({ row }) => {
           if (row.original.show_qr === "0") {
             return <span className="text-[10px] text-gray-400 italic">QR Hidden</span>;
           }
-          const link = buildOrderLink(row.original);
+          const link = buildOrderLink(row.original, "");
           return (
             <div className="flex flex-col items-center gap-1">
               <QRCodeSVG value={link} size={56} level="M" />
@@ -261,7 +269,6 @@ function Tables() {
           );
         },
       });
-
 
       cols.push({
         Header: "Actions",
@@ -287,7 +294,10 @@ function Tables() {
             )}
             <button
               className="px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-              onClick={() => setQrModal({ open: true, row: row.original })}
+              onClick={() => {
+                setQrRoom("");
+                setQrModal({ open: true, row: row.original });
+              }}
             >
               Show QR
             </button>
@@ -297,10 +307,10 @@ function Tables() {
 
       return cols;
     },
-    [isSuperAdmin, data, selectedIds, loginType],
+    [isSuperAdmin, data, selectedIds, loginType, clientCode],
   );
 
-   const tableInstance = useTable(
+  const tableInstance = useTable(
     {
       columns,
       data,
@@ -338,29 +348,32 @@ function Tables() {
     setIsSubmitting(true);
     e.preventDefault();
 
-    const form = e.target;
-    const table_name = form.name.value;
-    const active_status = form.status.value;
-    const charge_type = form.charge_type.value;
-    const additional_charge_per =
-      charge_type === "1" ? form.additional_charge_per.value : "0";
-    const additional_charge_amount =
-      charge_type === "0" ? form.additional_charge_amount.value : "0";
-    const branch = form.branch.value;
+  const form = e.currentTarget;
+    
+    const val = (name, fallback = "") =>
+      form?.elements?.namedItem?.(name)?.value ?? fallback;
 
-    const show_qr = form.show_qr.value;  
-    const online_order = form.online_order.value;  
+    const table_name = val("name");
+    const active_status = val("status", "1");
+    const charge_type = val("charge_type", "1");
+    const additional_charge_per =
+      charge_type === "1" ? val("additional_charge_per", "0") : "0";
+    const additional_charge_amount =
+      charge_type === "0" ? val("additional_charge_amount", "0") : "0";
+    const branch = val("branch");
+    const show_qr = val("show_qr", "1");
+    const online_order = val("online_order", "0");
 
     const payload = {
       table_name,
-	  service_type_name: form.service_type.value,
+      service_type_name: val("service_type"),
       active_status,
       branch,
       charge_type,
       additional_charge_per,
       additional_charge_amount,
       show_qr,
-      online_order, 
+      online_order,
     };
 
     let transac = "insert";
@@ -423,8 +436,6 @@ function Tables() {
   };
 
   // ✅ Bulk delete handler — used for both "Delete Selected" and "Delete All"
-  // No bulk endpoint on the backend, so this loops the existing single-delete
-  // call per row (same request shape as handleDelete above).
   const handleBulkDelete = async () => {
     const ids =
       bulkDeleteModal.mode === "all"
@@ -510,10 +521,11 @@ function Tables() {
     doc.save("tables.pdf");
   };
 
-  // ✅ QR helpers updated with branch name
+  // ✅ QR helpers updated with optional room suffix
   const downloadQR = () => {
-    if (!qrRef.current) return;
+    if (!qrRef.current || !qrModal.row) return;
     const svg = qrRef.current.querySelector("svg");
+    if (!svg) return;
     const serializer = new XMLSerializer();
     const svgString = serializer.serializeToString(svg);
     const canvas = document.createElement("canvas");
@@ -526,12 +538,16 @@ function Tables() {
       canvas.height = img.height;
       ctx.drawImage(img, 0, 0);
       URL.revokeObjectURL(url);
-      canvas.toBlob((b) => saveAs(b, `${qrModal.row.name}_QR.png`));
+      const roomSuffix = qrRoom.trim() ? `_Room_${qrRoom.trim()}` : "";
+      canvas.toBlob((b) => {
+        if (b) saveAs(b, `${qrModal.row.name}${roomSuffix}_QR.png`);
+      });
     };
     img.src = url;
   };
 
   const copyLink = () => {
+    if (!qrModal.row) return;
     const url = buildOrderLink(qrModal.row);
     navigator.clipboard
       .writeText(url)
@@ -773,12 +789,21 @@ function Tables() {
                     </option>
                   ))}
                 </select>
-				<select name="service_type" defaultValue={modal.row?.service_type || ""} required className="p-2 border rounded">
-          <option value="">Select Service</option>
-          {serviceTypes.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-      </select>
-                
-                   <select
+                <select
+                  name="service_type"
+                  defaultValue={modal.row?.service_type || ""}
+                  required
+                  className="p-2 border rounded"
+                >
+                  <option value="">Select Service</option>
+                  {serviceTypes.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
                   name="show_qr"
                   defaultValue={modal.row?.show_qr ?? "1"}
                   className="p-2 border rounded"
@@ -788,8 +813,7 @@ function Tables() {
                   <option value="0">Hide QR</option>
                 </select>
 
-
-                                  <select
+                <select
                   name="online_order"
                   defaultValue={modal.row?.online_order ?? "0"}
                   className="p-2 border rounded"
@@ -798,8 +822,6 @@ function Tables() {
                   <option value="1">Online Order: ON (show table)</option>
                   <option value="0">Online Order: OFF (hide table)</option>
                 </select>
-
-
 
                 <select
                   name="status"
@@ -905,7 +927,7 @@ function Tables() {
           </div>
         )}
 
-        {/* QR Modal with branch name in link */}
+        {/* QR Modal with branch name & optional room in link */}
         {qrModal.open && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
             <div
@@ -917,14 +939,28 @@ function Tables() {
               </h2>
               {qrModal.row && (
                 <>
+                  <div className="mb-3 text-left">
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Room No (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={qrRoom}
+                      onChange={(e) => setQrRoom(e.target.value)}
+                      placeholder="e.g. 101"
+                      className="w-full px-3 py-1.5 border rounded text-sm"
+                    />
+                  </div>
+
                   <QRCodeSVG
                     value={buildOrderLink(qrModal.row)}
                     size={200}
                     level="H"
                     includeMargin={true}
                   />
-                  
-                   <a href={buildOrderLink(qrModal.row)}
+
+                  <a
+                    href={buildOrderLink(qrModal.row)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block mt-3 text-blue-600 hover:underline break-all"
