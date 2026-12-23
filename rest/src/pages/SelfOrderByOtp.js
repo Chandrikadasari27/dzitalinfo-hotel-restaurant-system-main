@@ -619,6 +619,7 @@ const handleSelectTable = (table) => {
     setProcessing(true);
 
     try {
+      const normalizedRoom = String(urlRoom || "").trim();
       const payload = kotItems.map((item) => ({
         table_name: selectedTable.name,
         item_name: item.name,
@@ -629,12 +630,16 @@ const handleSelectTable = (table) => {
         mobile: verifiedMobile,
         customer_name: verifiedName,
         service_type_name: selectedTable.service_type_name || "Dine In",
-        room_no: urlRoom || "",
+        room_no: normalizedRoom,
+        is_online_order: 1,
+        order_type: "online",
       }));
 
-      const roomQuery = urlRoom ? `&room_no=${encodeURIComponent(urlRoom)}` : "";
+      const roomQuery = normalizedRoom
+        ? `&room_no=${encodeURIComponent(normalizedRoom)}`
+        : "";
       const res = await fetch(
-        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&username=${username || "self_order"}&branch=${branch}&order_ref=${orderRef}&mobile=${verifiedMobile}&customer_name=${encodeURIComponent(verifiedName)}&source=self_order&self_order=1&otp_token=${otpToken}&service_type_name=${encodeURIComponent(
+        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&username=${username || "self_order"}&branch=${branch}&order_ref=${orderRef}&mobile=${verifiedMobile}&customer_name=${encodeURIComponent(verifiedName)}&source=self_order&self_order=1&order_type=online&otp_token=${otpToken}&service_type_name=${encodeURIComponent(
           selectedTable.service_type_name || "Dine In"
         )}&client_code=${clientCode}${roomQuery}`,
         {
@@ -673,10 +678,11 @@ const handleSelectTable = (table) => {
         return;
         }
 
-      // remember this customer's table until it is checked out
-     saveLock({
+      // remember this customer's table (and room if present) until checked out
+      saveLock({
         tableName: selectedTable.name,
         serviceType: selectedTable.service_type_name || "Dine In",
+        roomNo: String(urlRoom || "").trim(),
         mobile: verifiedMobile,
         name: verifiedName,
         token: otpToken,
@@ -1346,9 +1352,11 @@ const handleSelectTable = (table) => {
                 onClick={() => {
                 setShowSuccessPopup(false);
                 const t = lockedTable?.tableName;
+                const r = String(urlRoom || lockedTable?.roomNo || "").trim();
                 if (t) {
+                  const qs = r ? `?room=${encodeURIComponent(r)}` : "";
                   navigate(
-                    `/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(t)}`
+                    `/track-my-kots/${encodeURIComponent(clientCode)}/${encodeURIComponent(t)}${qs}`
                   );
                 }
               }}

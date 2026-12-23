@@ -42,8 +42,15 @@ function KotsByLogins() {
   const audioRef = useRef(null);
 
   /* 🔵 KOT VIEW FILTER — Offline / Online / All */
-  const [kotFilter, setKotFilter] = useState("all");
+  const [kotFilter, setKotFilter] = useState(
+    isOnlineView ? "online" : "all"
+  );
 
+  useEffect(() => {
+    if (location.state?.kotFilter) {
+      setKotFilter(location.state.kotFilter);
+    }
+  }, [location.state?.kotFilter]);
   /* 🔵 TRANSFER TABLE */
   const [activeTables, setActiveTables] = useState([]);
   const [directKotCancel, setDirectKotCancel] = useState("0");
@@ -169,11 +176,18 @@ function KotsByLogins() {
           displayStatus =
             Number(loginType) === 4 ? "Collect Food" : "Food Ready";
         }
+        const roomNo = String(item.room ?? item.room_no ?? "").trim();
+        const isSelfOrder =
+          Number(item.is_self_order) === 1 ||
+          Number(item.self_order) === 1 ||
+          String(item.source || "").toLowerCase() === "self_order";
+
         return {
           sno: index + 1,
           table_name: item.table_name,
+          room_no: roomNo,
           service_type_name: item.service_type_name || "",
-          is_self_order: Number(item.is_self_order) === 1,
+          is_self_order: isSelfOrder,
           customer_name: item.customer_name || "",
           mobile: item.mobile || "",
           item_name: item.item_name,
@@ -326,7 +340,7 @@ function KotsByLogins() {
           <div class="circle">${first.day_srno || "—"}</div>
           <div class="header">
             <h2>${heading}</h2>
-            <h3>Table: ${first.table_name || "-"}</h3>
+            <h3>Table: ${first.table_name || "-"}${first.room ? ` | Room: ${first.room}` : ""}</h3>
           </div>
           ${Number(first.is_self_order) === 1 && first.customer_name
           ? `<div style="text-align:center; font-size:16px; font-weight:bold;">${first.customer_name} - ${first.mobile || ""}</div>`
@@ -620,6 +634,18 @@ function KotsByLogins() {
     return [
       { Header: "S.No", accessor: "sno" },
       { Header: "Table", accessor: "table_name" },
+      {
+        Header: "Room",
+        accessor: "room_no",
+        Cell: ({ value }) =>
+          value ? (
+            <span className="px-2 py-0.5 text-xs rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
+              {value}
+            </span>
+          ) : (
+            <span className="text-gray-400">-</span>
+          ),
+      },
       {
       Header: "Customer",
       id: "customer",

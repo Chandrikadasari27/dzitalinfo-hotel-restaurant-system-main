@@ -725,6 +725,20 @@ useEffect(() => {
     }
   };
 
+const roomNumber = useMemo(() => {
+    const fromTable =
+      selectedTable?.room ??
+      selectedTable?.room_no ??
+      selectedTable?.room_number ??
+      "";
+    if (String(fromTable).trim() !== "") return String(fromTable).trim();
+
+    const fromKot = kotItems.find(
+      (i) => String(i.room ?? i.room_no ?? "").trim() !== ""
+    );
+    return fromKot ? String(fromKot.room ?? fromKot.room_no).trim() : "";
+  }, [selectedTable, kotItems]);
+
   /* ── submitBilling ── */
   const submitBilling = async () => {
     if (!selectedTable) return false;
@@ -962,6 +976,7 @@ useEffect(() => {
       if (prePrint) printText += `         *** PRE-BILL ***       \n`;
       printText += `ORDER: ${transaction_number}\n`;
       printText += `TABLE: ${selectedTable?.table_name || selectedTable?.name}${selectedTable?.service_type_name ? ` (${selectedTable.service_type_name})` : ""}\n`;
+      if (roomNumber) printText += `ROOM:  ${roomNumber}\n`;
       printText += `DATE:  ${dd}/${mm}/${yyyy} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}\n`;
       if (billing.name) printText += `NAME:  ${billing.name}\n`;
       if (billing.mobile) printText += `MOBILE: ${billing.mobile}\n`;
@@ -1103,8 +1118,7 @@ useEffect(() => {
         <div>Order: ${transaction_number}</div>
         <div>KOT Tokens: ${Array.from(new Set(kotItems.map((item) => String(item.day_srno || item.kot_day_srno || "").trim()).filter((sr) => sr !== "" && sr !== "0" && sr !== "—"))).join(", ")}</div>
         <div class="totals" style="text-align: left; margin-top: 10px; font-size: 18px;">
-          <div class="flex-row"><span>Date: ${dd}/${mm}/${yyyy} ${timeStr}</span><span>Table: ${selectedTable?.table_name || selectedTable?.name}${selectedTable?.service_type_name ? ` (${selectedTable.service_type_name})` : ""}</span></div>
-          ${billing.name ? `<p>Name: ${billing.name}</p>` : ""}
+<div class="flex-row"><span>Date: ${dd}/${mm}/${yyyy} ${timeStr}</span><span>Table: ${escHtml(selectedTable?.table_name || selectedTable?.name)}${selectedTable?.service_type_name ? ` (${escHtml(selectedTable.service_type_name)})` : ""}${roomNumber ? ` | Room: ${escHtml(roomNumber)}` : ""}</span></div>          ${billing.name ? `<p>Name: ${billing.name}</p>` : ""}
           ${billing.mobile ? `<p>Mobile: ${billing.mobile}</p>` : ""}
         </div>
       </div>

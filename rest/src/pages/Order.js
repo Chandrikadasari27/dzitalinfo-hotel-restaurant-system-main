@@ -723,14 +723,16 @@ useEffect(() => {
 
         if (Array.isArray(data)) {
          const pendingCount = data.filter((item) => {
-        const isPlaced = Number(item.kot_running_status) === 1;
+          const isPlaced = Number(item.kot_running_status) === 1;
 
-        const isOnlineChannel =
-          ONLINE_SET.includes(normSvc(item.service_type_name)) ||
-          String(item.mobile || "").trim() !== "";
+          const isOnlineChannel =
+            ONLINE_SET.includes(normSvc(item.service_type_name)) ||
+            String(item.mobile || "").trim() !== "" ||
+            String(item.source || "").toLowerCase() === "self_order" ||
+            String(item.self_order ?? "") === "1";
 
-        return isPlaced && isOnlineChannel;
-      }).length;
+          return isPlaced && isOnlineChannel;
+        }).length;
 
           setOnlineOrdersCount(pendingCount);
         }
@@ -2615,6 +2617,11 @@ const grandTotalRaw =
                               <div className="font-black text-xs sm:text-sm text-gray-900 truncate">
                                 {table.name}
                               </div>
+                              {occupied && table.raw?.room_no && (
+                                <div className="text-[9px] font-bold text-blue-700 truncate">
+                                  Room {table.raw.room_no}
+                                </div>
+                              )}
                             </div>
                           </div>
 
