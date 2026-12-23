@@ -83,7 +83,52 @@ function Login() {
   }, [clientCode]);
     const [pendingFace, setPendingFace] = useState(null);
 
-  
+  const getLocation = () =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve({ latitude: "", longitude: "" });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            latitude: String(pos.coords.latitude),
+            longitude: String(pos.coords.longitude),
+          }),
+        () => resolve({ latitude: "", longitude: "" }),
+        { timeout: 5000 }
+      );
+    });
+
+const saveLoginLog = async (userId, userName, loginType = 1, loginPlace = "Web") => {
+    console.log("1. saveLoginLog called:", { userId, userName, loginType, loginPlace });
+    try {
+      const { latitude, longitude } = await getLocation();
+      console.log("2. location:", { latitude, longitude });
+      const res = await fetch(
+        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_log_details&client_code=${encodeURIComponent(clientCode)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: Number(userId) || 0,
+            user_name: userName,
+            login_type: Number(loginType) || 1,
+            login_place: loginPlace,
+            latitude,
+            longitude,
+            extra_hours: "00:00:00",
+            minus_hours: "00:00:00",
+            logout_request_msg: null,
+          }),
+        }
+      );
+      const text = await res.text();
+      console.log("3. insert_log_details response:", res.status, text);
+    } catch (err) {
+      console.error("Failed to save login log:", err);
+    }
+  };
 
   const proceedAfterLogin = (company) => {
     const info = getRenewalStatus(company);
@@ -94,9 +139,10 @@ function Login() {
     }
   };
 
-    const handleFaceSuccess = () => {
-    const { userType, userBranch, company } = pendingFace;
+   const handleFaceSuccess = async () => {
+    const { userId, userType, userBranch, company } = pendingFace;
     setPendingFace(null);
+    await saveLoginLog(userId, username, 1, "Web (Face)");
     login(username, userType, userBranch, clientCode);
     proceedAfterLogin(company);
   };
@@ -123,9 +169,9 @@ function Login() {
 
       if (result.status === "ok") {
         const parsed = JSON.parse(result.data);
+        const userId = parsed[0].id || 0;
         const userType = parsed[0].login_type;
         const userBranch = parsed[0].branch || "";
-        
 
         // fetch fresh company data to check renewal
         let company = null;
@@ -139,15 +185,16 @@ function Login() {
           console.error("Renewal check failed:", e);
         }
 
-               const isFaceEnabled =
+        const isFaceEnabled =
           company?.biometric_enabled === "Yes" &&
           company?.biometric_type === "Face Recognition";
 
         if (isFaceEnabled) {
-          setPendingFace({ userType, userBranch, company });
+          setPendingFace({ userId, userType, userBranch, company });
           return;
         }
 
+        await saveLoginLog(userId, username, 1, "Web");
         login(username, userType, userBranch, clientCode);
         proceedAfterLogin(company);
       } else {
