@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { API_BASE } from "../api/config";
 import { FaSearch, FaTable } from "react-icons/fa";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import OtpGate from "../components/OtpGate";
 
 function OrderBySelf() {
   const [tables, setTables] = useState([]);
@@ -22,6 +23,36 @@ function OrderBySelf() {
 
   const navigate = useNavigate();
   const { clientCode, tableName } = useParams();
+
+  // Verified customer (name, mobile, OTP token). Kept so a refresh does not ask again.
+  const AUTH_KEY = `selfOrderAuth:${clientCode}`;
+  const LOCK_KEY = `selfOrderTableLock:${clientCode}`; // same key as SelfOrderByOtp
+
+  const readStore = (key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  };
+
+  const [auth, setAuth] = useState(() => {
+    const saved = readStore(AUTH_KEY) || readStore(LOCK_KEY);
+    return saved?.name && saved?.mobile && saved?.token
+      ? { name: saved.name, mobile: saved.mobile, token: saved.token }
+      : null;
+  });
+
+  const handleVerified = (data) => {
+    localStorage.setItem(AUTH_KEY, JSON.stringify(data));
+    setAuth(data);
+  };
+
+  const clearAuth = () => {
+    localStorage.removeItem(AUTH_KEY);
+    localStorage.removeItem(LOCK_KEY);
+    setAuth(null);
+  };
 
   // ✅ service type carried by the table QR (?service=...)
 const [searchParams] = useSearchParams();
@@ -285,7 +316,8 @@ const urlRoom = (searchParams.get("room") || searchParams.get("room_no") || "").
           kotItems.length === 0
         ) {
           try {
-            localStorage.removeItem(`selfOrderTableLock:${clientCode}`);
+            localStorage.removeItem(LOCK_KEY);
+            localStorage.removeItem(AUTH_KEY);
           } catch {}
           const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
           navigate(`/order-page/${encodeURIComponent(clientCode)}${qs}`, {
@@ -382,6 +414,19 @@ const urlRoom = (searchParams.get("room") || searchParams.get("room_no") || "").
       return;
     }
 
+    // Same rule as SelfOrderByOtp: someone else's occupied table cannot be ordered
+    const lock = readStore(LOCK_KEY);
+    const isMine =
+      lock?.mobile === auth.mobile && sameSvc(lock?.tableName, selectedTable.name);
+    if (
+      !isMine &&
+      /^table\b/i.test(selectedTable.name.trim()) &&
+      selectedTable.status !== "Available"
+    ) {
+      alert("This table is already occupied.");
+      return;
+    }
+
     try {
 const payload = kotItems.map((item) => ({
         table_name: selectedTable.name,
@@ -392,6 +437,10 @@ const payload = kotItems.map((item) => ({
         branch: branch,
         service_type_name: selectedTable.service_type_name || "Dine In",
         room_no: urlRoom || "",
+        mobile: auth.mobile,
+        customer_name: auth.name,
+        is_online_order: 1,
+        order_type: "online",
       }));
 
       setProcessing(true);
@@ -400,7 +449,7 @@ const payload = kotItems.map((item) => ({
       const roomQuery = urlRoom ? `&room_no=${encodeURIComponent(urlRoom)}` : "";
 
       const res = await fetch(
-        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&is_self_order=1&username=self_order&branch=${encodeURIComponent(
+        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&source=self_order&self_order=1&is_self_order=1&order_type=online&mobile=${auth.mobile}&customer_name=${encodeURIComponent(auth.name)}&otp_token=${auth.token}&username=self_order&branch=${encodeURIComponent(
           branch
         )}&order_ref=${orderRef}&service_type_name=${encodeURIComponent(
           selectedTable.service_type_name || "Dine In"
@@ -415,10 +464,21 @@ const payload = kotItems.map((item) => ({
       const result = await res.json();
 
       if (result.status !== "success") {
+        if (/otp/i.test(result.message || "")) clearAuth(); // expired: verify again
         alert("Could not place order: " + (result.message || "please try again"));
         setProcessing(false);
         return;
       }
+
+      localStorage.setItem(
+        LOCK_KEY,
+        JSON.stringify({
+          tableName: selectedTable.name,
+          serviceType: selectedTable.service_type_name || "Dine In",
+          roomNo: urlRoom,
+          ...auth,
+        })
+      );
 
       // ✅ Reset UI
       setSelectedCategory(null);
@@ -502,6 +562,10 @@ const payload = kotItems.map((item) => ({
     );
   };
   
+  if (!auth) {
+    return <OtpGate clientCode={clientCode} onVerified={handleVerified} />;
+  }
+
   return (
     <div className="min-h-screen bg-gray-100 text-gray-900">
 
