@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { API_BASE } from "../api/config";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useTable } from "react-table";
 
 function TrackMyKots() {
@@ -11,6 +11,8 @@ function TrackMyKots() {
   const navigate = useNavigate();
   const { clientCode, tableName } = useParams();
   const [branch, setBranch] = useState("");
+  const [searchParams] = useSearchParams();
+  const [kotRoom, setKotRoom] = useState(""); // room saved with the order
   const [chargeInfo, setChargeInfo] = useState({ type: "1", percent: 0, amount: 0 });
   const [billWithKot, setBillWithKot] = useState(true);
   const hadOrdersRef = useRef(false);
@@ -31,6 +33,15 @@ function TrackMyKots() {
       return {};
     }
   })();
+
+  // Room: from the link, else from the saved order
+  const room = (
+    searchParams.get("room") ||
+    searchParams.get("room_no") ||
+    kotRoom ||
+    customer.roomNo ||
+    ""
+  ).trim();
 
   // Status mapping
   const statusMap = {
@@ -153,6 +164,7 @@ function TrackMyKots() {
       }));
 
            setData(formattedData); // Overwrite old data
+      setKotRoom(String(rows.find((r) => r.room)?.room || ""));
 
       if (rows.length > 0) {
         hadOrdersRef.current = true;
@@ -362,6 +374,7 @@ function TrackMyKots() {
             </h1>
             <p className="text-xs text-gray-500 truncate">
               Table: {tableName}
+              {room && <span className="font-bold text-blue-800"> · Room {room}</span>}
             </p>
             {customer.name && customer.mobile && (
               <p className="text-xs font-bold text-emerald-700 truncate mt-0.5">
@@ -370,7 +383,13 @@ function TrackMyKots() {
             )}            
           </div>
           <button
-            onClick={() => navigate(`/order-page/${encodeURIComponent(clientCode)}`)}
+            onClick={() =>
+              navigate(
+                `/order-page/${encodeURIComponent(clientCode)}${
+                  room ? `?room=${encodeURIComponent(room)}` : ""
+                }`
+              )
+            }
             className="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-extrabold transition cursor-pointer shadow-sm"
           >
             Order Again
