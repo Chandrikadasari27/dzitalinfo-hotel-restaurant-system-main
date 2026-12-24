@@ -35,9 +35,10 @@ export async function recordLoginActivity({ apiUrl, apiKey, apiPswd, user }) {
     created_time: createdTime,
   };
 
-  const url = `${apiUrl}?key=${encodeURIComponent(apiKey)}&pswd=${encodeURIComponent(apiPswd)}&transac=insert_log_details`;
-  coconst sep = apiUrl.includes("?") ? "&" : "?";
-const url = `${apiUrl}${sep}key=${encodeURIComponent(apiKey)}&pswd=${encodeURIComponent(apiPswd)}&transac=insert_log_details`;nst res = await fetch(url, {
+  const sep = apiUrl.includes("?") ? "&" : "?";
+  const url = `${apiUrl}${sep}key=${encodeURIComponent(apiKey)}&pswd=${encodeURIComponent(apiPswd)}&transac=insert_log_details`;
+
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -55,8 +56,9 @@ const url = `${apiUrl}${sep}key=${encodeURIComponent(apiKey)}&pswd=${encodeURICo
   });
 
   return data;
+}
 
-  export async function recordLogoutActivity({ apiBase, apiKey, apiPswd, clientCode, userName }) {
+export async function recordLogoutActivity({ apiBase, apiKey, apiPswd, clientCode, userName }) {
   const session = getActiveLoginSession();
   clearActiveLoginSession();
 
@@ -85,5 +87,4 @@ const url = `${apiUrl}${sep}key=${encodeURIComponent(apiKey)}&pswd=${encodeURICo
   } catch (err) {
     console.error("Logout log failed:", err);
   }
-}
 }
