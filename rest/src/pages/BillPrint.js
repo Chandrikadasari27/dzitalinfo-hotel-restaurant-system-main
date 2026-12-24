@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 function BillPrint() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const { username, branch, clientCode: contextClientCode } = useAuth();
+  const { username, branch, clientCode: contextClientCode, isAuthenticated } = useAuth();
 
   const transaction_number =
     params.transaction_number ||
@@ -221,6 +221,7 @@ const logoUrl = showLogo
       printText += `ORDER: ${transaction_number}\n`;
       printText += `KOTs:  ${displayKotString}\n`;
       printText += `DATE:  ${company.invoice_date || "-"} ${company.invoice_time || ""}\n`;
+      if (company.room) printText += `ROOM:  ${company.room}\n`;
       if (company.customer_name) printText += `NAME:  ${company.customer_name}\n`;
       if (company.customer_mobile) printText += `MOB:   ${company.customer_mobile}\n`;
       printText += lineSeparator;
@@ -310,6 +311,7 @@ const logoUrl = showLogo
         : "-"
     } ${company.invoice_time || ""}</p>
 
+          ${company.room ? `<p><b>Room No:</b> ${company.room}</p>` : ""}
           ${
             company.customer_name ? `<p><b>Name:</b> ${company.customer_name}</p>` : ""
           }
@@ -426,7 +428,8 @@ const doPrint = () => {
       </div>
     );
 
-  if (!isMobileVerified) {
+  // logged-in staff can reprint directly; customers with a shared link verify their mobile
+  if (!isMobileVerified && !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
         <div className="bg-white rounded-2xl shadow-lg max-w-sm w-full p-6 border border-gray-200">
@@ -555,6 +558,7 @@ const doPrint = () => {
               marginTop: 12,
             }}
           >
+            {company.room && <div><b>Room No:</b> {company.room}</div>}
             {company.customer_name && <div><b>Name:</b> {company.customer_name}</div>}
             {company.customer_mobile && <div><b>Mobile:</b> {company.customer_mobile}</div>}
             {company.gstin_number && <div><b>GSTIN:</b> {company.gstin_number}</div>}
