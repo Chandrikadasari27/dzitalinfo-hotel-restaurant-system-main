@@ -729,7 +729,8 @@ useEffect(() => {
             ONLINE_SET.includes(normSvc(item.service_type_name)) ||
             String(item.mobile || "").trim() !== "" ||
             String(item.source || "").toLowerCase() === "self_order" ||
-            String(item.self_order ?? "") === "1";
+            String(item.self_order ?? "") === "1" ||
+            String(item.is_self_order ?? "") === "1";
 
           return isPlaced && isOnlineChannel;
         }).length;
