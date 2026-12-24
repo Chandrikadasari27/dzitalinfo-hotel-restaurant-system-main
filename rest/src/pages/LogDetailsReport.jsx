@@ -7,7 +7,7 @@ const API_PSWD = "Hibujji@123";
 const PAGE_SIZE = 15;
 
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 }
 
 function formatDuration(row) {
