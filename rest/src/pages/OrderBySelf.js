@@ -611,6 +611,9 @@ const payload = kotItems.map((item) => ({
                   {displayTableName}
                   {displayRoomLabel ? ` · ${displayRoomLabel}` : ""}
                 </div>
+                <div className="text-xs font-semibold text-gray-500 truncate">
+                  {auth.name} · {auth.mobile}
+                </div>
               </div>
             </div>
             <button
