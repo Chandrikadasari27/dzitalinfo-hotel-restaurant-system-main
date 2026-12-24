@@ -1488,6 +1488,12 @@ useEffect(() => {
             )} (${escapeHtml(selectedService?.name || selectedTable?.service_type_name || "")})
           </h2>
 
+          ${
+            selectedTable?.raw?.room_no
+              ? `<h3>ROOM ${escapeHtml(selectedTable.raw.room_no)}</h3>`
+              : ""
+          }
+
           <div class="datetime">
             ${escapeHtml(
               dateTimeStr
@@ -1728,6 +1734,11 @@ useEffect(() => {
 
         printText +=
           `TABLE: ${selectedTable.name} (${selectedService?.name || selectedTable?.service_type_name || ""})\n`;
+
+        if (selectedTable?.raw?.room_no) {
+          printText +=
+            `ROOM:  ${selectedTable.raw.room_no}\n`;
+        }
 
         printText +=
           `DATE:  ${new Date().toLocaleString()}\n`;
