@@ -66,9 +66,6 @@ const { urlRoom, urlService } = useMemo(() => {
   };
 }, [location.search]);
 
-const displayTableLabel = urlRoom
-  ? `ROOM ${urlRoom}`
-  : selectedTable?.name || lockedTable?.tableName || "";
   const [branch, setBranch] = useState("");
 
   /* ============================================================
@@ -79,6 +76,10 @@ const displayTableLabel = urlRoom
   ============================================================ */
   const LOCK_KEY = `selfOrderTableLock:${clientCode}`;
   const [lockedTable, setLockedTable] = useState(null); // { tableName, serviceType, mobile, token }
+  
+  const displayTableLabel = urlRoom
+    ? `ROOM ${urlRoom}`
+    : selectedTable?.name || lockedTable?.tableName || "";
 
   const readLock = () => {
     try {
