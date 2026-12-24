@@ -7,22 +7,67 @@ const API_PSWD = "Hibujji@123";
 const PAGE_SIZE = 15;
 
 function todayStr() {
-  return new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
+  return new Date().toLocaleDateString("en-CA");
 }
 
-function formatDuration(row) {
-  if (!row.created_date || !row.created_time || !row.logout_date || !row.logout_time) {
-    return "Active";
-  }
-  const start = new Date(`${row.created_date}T${row.created_time}`);
-  const end = new Date(`${row.logout_date}T${row.logout_time}`);
-  const diffSec = Math.floor((end - start) / 1000);
-  if (Number.isNaN(diffSec) || diffSec < 0) return "-";
+function toSeconds(time) {
+  const [h = 0, m = 0, s = 0] = String(time || "").split(":").map(Number);
+  return h * 3600 + m * 60 + s;
+}
 
-  const hrs = String(Math.floor(diffSec / 3600)).padStart(2, "0");
-  const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
-  const secs = String(diffSec % 60).padStart(2, "0");
-  return `${hrs}:${mins}:${secs}`;
+function formatSeconds(total) {
+  return [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+
+// One row per user per day
+function groupByUserDay(rows) {
+  const groups = new Map();
+  const ordered = [...rows].sort((a, b) => Number(a.id) - Number(b.id)); // oldest first
+
+  ordered.forEach((r) => {
+    const key = `${r.created_date}|${r.user_name}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        ...r, // first login of the day
+        id: key,
+        loginCount: 0,
+        logoutCount: 0,
+        lastLogout: "",
+        workedSec: 0,
+        extraSec: 0,
+        minusSec: 0,
+        isActive: false,
+        logout_request_msg: "",
+      });
+    }
+    const g = groups.get(key);
+    g.loginCount += 1;
+    g.extraSec += toSeconds(r.extra_hours);
+    g.minusSec += toSeconds(r.minus_hours);
+    g.isActive = !r.logout_time; // status of the latest login
+
+    if (r.logout_time) {
+      const logoutDate = r.logout_date || r.created_date;
+      const logoutAt = `${logoutDate} ${r.logout_time}`;
+      g.logoutCount += 1;
+      const diff =
+        (new Date(`${logoutDate}T${r.logout_time}`) -
+          new Date(`${r.created_date}T${r.created_time}`)) / 1000;
+      if (diff > 0) g.workedSec += diff;
+      if (logoutAt > g.lastLogout) {
+        g.lastLogout = logoutAt;
+        g.logout_request_msg = r.logout_request_msg || "";
+      }
+    }
+  });
+
+  return [...groups.values()].sort(
+    (a, b) =>
+      b.created_date.localeCompare(a.created_date) ||
+      b.created_time.localeCompare(a.created_time)
+  );
 }
 
 export default function LogDetailsReport() {
@@ -97,17 +142,11 @@ export default function LogDetailsReport() {
   }, [fetchLogs]);
 
   const filteredRows = useMemo(() => {
+    const grouped = groupByUserDay(rows);
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [
-        r.user_name,
-        r.login_place,
-        r.logout_request_msg,
-        r.latitude,
-        r.longitude,
-        r.created_date,
-      ]
+    if (!q) return grouped;
+    return grouped.filter((r) =>
+      [r.user_name, r.login_place, r.logout_request_msg, r.latitude, r.longitude, r.created_date]
         .filter(Boolean)
         .some((val) => String(val).toLowerCase().includes(q))
     );
@@ -116,23 +155,13 @@ export default function LogDetailsReport() {
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pagedRows = filteredRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const activeCount = filteredRows.filter((r) => !r.logout_time).length;
+  const activeCount = filteredRows.filter((r) => r.isActive).length;
 
   const handleExportCsv = () => {
     const headers = [
-      "S.No",
-      "User",
-      "Type",
-      "Place",
-      "Login Date",
-      "Login Time",
-      "Logout Date",
-      "Logout Time",
-      "Duration",
-      "Extra Hours",
-      "Minus Hours",
-      "Location",
-      "Logout Note",
+      "S.No", "User", "Type", "Place", "Date", "First Login", "Last Logout",
+      "Login Count", "Logout Count", "Total Duration", "Extra Hours", "Minus Hours",
+      "Status", "Location", "Logout Note",
     ];
     const escape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [
@@ -145,13 +174,15 @@ export default function LogDetailsReport() {
           r.login_place || "Web",
           r.created_date,
           r.created_time,
-          r.logout_date || "",
-          r.logout_time || "",
-          formatDuration(r),
-          r.extra_hours || "00:00:00",
-          r.minus_hours || "00:00:00",
+          r.lastLogout,
+          r.loginCount,
+          r.logoutCount,
+          formatSeconds(r.workedSec),
+          formatSeconds(r.extraSec),
+          formatSeconds(r.minusSec),
+          r.isActive ? "Active" : "Logged out",
           r.latitude && r.longitude ? `${r.latitude}, ${r.longitude}` : "",
-          r.logout_request_msg || "",
+          r.logout_request_msg,
         ]
           .map(escape)
           .join(",")
@@ -177,7 +208,7 @@ export default function LogDetailsReport() {
           </h1>
         </div>
         <div className="text-xs text-slate-500">
-          Sessions: <strong className="text-slate-700">{filteredRows.length}</strong> · Active:{" "}
+          Records: <strong className="text-slate-700">{filteredRows.length}</strong> · Active:{" "}
           <strong className="text-emerald-700">{activeCount}</strong>
         </div>
       </div>
@@ -263,9 +294,11 @@ export default function LogDetailsReport() {
               <th className="px-3 py-2.5 whitespace-nowrap">User</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Type</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Place</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">Login</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">Logout</th>
-              <th className="px-3 py-2.5 whitespace-nowrap">Duration</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">First Login</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Last Logout</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Logins</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Logouts</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Total Duration</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Extra / Minus</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Location</th>
               <th className="px-3 py-2.5 whitespace-nowrap">Remark</th>
@@ -274,7 +307,7 @@ export default function LogDetailsReport() {
           <tbody className="divide-y divide-slate-200">
             {pagedRows.length === 0 && !loading ? (
               <tr>
-                <td colSpan={10} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={12} className="px-4 py-6 text-center text-slate-500">
                   No login records for the selected filters.
                 </td>
               </tr>
@@ -290,22 +323,21 @@ export default function LogDetailsReport() {
                   <td className="px-3 py-2 whitespace-nowrap text-slate-700">
                     {r.created_date} {r.created_time}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {r.logout_time ? (
-                      <span className="text-slate-700">
-                        {r.logout_date || ""} {r.logout_time}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-medium">
+                  <td className="px-3 py-2 whitespace-nowrap text-slate-700">
+                    {r.lastLogout || "-"}
+                    {r.isActive && (
+                      <span className="ml-2 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-xs font-medium">
                         Active
                       </span>
                     )}
                   </td>
+                  <td className="px-3 py-2 text-center font-semibold text-slate-800">{r.loginCount}</td>
+                  <td className="px-3 py-2 text-center font-semibold text-slate-800">{r.logoutCount}</td>
                   <td className="px-3 py-2 font-mono text-xs text-slate-800">
-                    {formatDuration(r)}
+                    {formatSeconds(r.workedSec)}
                   </td>
                   <td className="px-3 py-2 font-mono text-xs text-slate-600">
-                    +{r.extra_hours || "00:00:00"} / -{r.minus_hours || "00:00:00"}
+                    +{formatSeconds(r.extraSec)} / -{formatSeconds(r.minusSec)}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-600">
                     {r.latitude && r.longitude ? `${r.latitude}, ${r.longitude}` : "-"}
