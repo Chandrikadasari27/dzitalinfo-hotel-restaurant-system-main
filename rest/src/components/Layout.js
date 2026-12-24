@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { API_BASE } from "../api/config";
+import {
+  getActiveLoginSession,
+  clearActiveLoginSession,
+} from "../utils/activityLog";
 import { useAuth } from "../context/AuthContext";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -27,7 +31,6 @@ import {
   FileUser,
   X,
 } from "lucide-react";
-// import { FaCarrot, FaRegIdCard, FaCity } from "react-icons/fa";
 import { FaRegIdCard, FaCity } from "react-icons/fa";
 import { IoMdArrowDropdown } from "react-icons/io";
 import { MdTableRestaurant } from "react-icons/md";
@@ -36,6 +39,9 @@ import { LuSoup } from "react-icons/lu";
 import { TbDeviceImacCog, TbSaladFilled } from "react-icons/tb";
 
 import MenuItem from "./MenuItem";
+
+const API_KEY = "dzital_key";
+const API_PSWD = "Hibujji@123";
 
 function MenuGroup({ title, children }) {
   return (
@@ -71,7 +77,10 @@ function Layout({ children }) {
       if (!activeClientCode) return;
 
       try {
-        const url = API_BASE + "?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=" + activeClientCode;
+        const url =
+          API_BASE +
+          "?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=" +
+          activeClientCode;
         const response = await fetch(url);
         const result = await response.json();
         if (result.status === "ok" && result.data.length > 0) {
@@ -97,6 +106,44 @@ function Layout({ children }) {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
+
+  const handleLogout = async () => {
+    const activeClientCode = clientCode || localStorage.getItem("clientCode") || "";
+    const session = getActiveLoginSession();
+    const now = new Date();
+    const logoutDate = now.toISOString().slice(0, 10);
+    const logoutTime = now.toTimeString().slice(0, 8);
+
+    if (session?.logId || session?.userName || username) {
+      try {
+        const params = new URLSearchParams({
+          key: API_KEY,
+          pswd: API_PSWD,
+          transac: "update_logout_details",
+        });
+        if (activeClientCode) params.set("client_code", activeClientCode);
+
+        await fetch(`${API_BASE}?${params.toString()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            log_id: session?.logId || 0,
+            user_name: session?.userName || username || "",
+            logout_date: logoutDate,
+            logout_time: logoutTime,
+            extra_hours: "00:00:00",
+            logout_request_msg: "User logged out",
+          }),
+        });
+      } catch (err) {
+        console.error("Failed to update logout details:", err);
+      }
+    }
+
+    clearActiveLoginSession();
+    logout();
+    navigate("/login");
+  };
 
   const avatar = (username || "U").charAt(0).toUpperCase();
 
@@ -154,58 +201,58 @@ function Layout({ children }) {
             {openDropdown === "master" && (
               <div className="absolute left-0 top-full mt-2 z-50">
                 <div className="bg-white text-black rounded-xl shadow-2xl border border-gray-200 p-5 min-w-[720px] grid grid-cols-3 gap-10 font-semibold">
-                 <MenuGroup title="Administration">
-  {loginType === "1" && (
-    <MenuItem
-      variant="mega"
-      icon={<Building size={16} />}
-      text="Company"
-      to="/company"
-      className="text-black hover:text-blue-900"
-    />
-  )}
-  {["1", "2"].includes(loginType) && (
-    <MenuItem
-      variant="mega"
-      icon={<FaCity size={16} />}
-      text="Branches"
-      to="/branches"
-      className="text-black hover:text-blue-900"
-    />
-  )}
-  <MenuItem
-    variant="mega"
-    icon={<Wallet size={16} />}
-    text="PaymentModes"
-    to="/payment-modes"
-    className="text-black hover:text-blue-900"
-  />
-  <MenuItem
-    variant="mega"
-    icon={<FaRegIdCard size={16} />}
-    text="Accounts"
-    to="/accounts"
-    className="text-black hover:text-blue-900"
-  />
-  {["1", "2"].includes(loginType) && (
-    <MenuItem
-      variant="mega"
-      icon={<TiGroup size={16} />}
-      text="Logins"
-      to="/logins"
-      className="text-black hover:text-blue-900"
-    />
-  )}
-  {["1", "2"].includes(loginType) && (
-    <MenuItem
-      variant="mega"
-      icon={<BadgeCheck size={16} />}
-      text="Discount Approvals"
-      to="/discount-approvals"
-      className="text-black hover:text-blue-900"
-    />
-  )}
-</MenuGroup>
+                  <MenuGroup title="Administration">
+                    {loginType === "1" && (
+                      <MenuItem
+                        variant="mega"
+                        icon={<Building size={16} />}
+                        text="Company"
+                        to="/company"
+                        className="text-black hover:text-blue-900"
+                      />
+                    )}
+                    {["1", "2"].includes(loginType) && (
+                      <MenuItem
+                        variant="mega"
+                        icon={<FaCity size={16} />}
+                        text="Branches"
+                        to="/branches"
+                        className="text-black hover:text-blue-900"
+                      />
+                    )}
+                    <MenuItem
+                      variant="mega"
+                      icon={<Wallet size={16} />}
+                      text="PaymentModes"
+                      to="/payment-modes"
+                      className="text-black hover:text-blue-900"
+                    />
+                    <MenuItem
+                      variant="mega"
+                      icon={<FaRegIdCard size={16} />}
+                      text="Accounts"
+                      to="/accounts"
+                      className="text-black hover:text-blue-900"
+                    />
+                    {["1", "2"].includes(loginType) && (
+                      <MenuItem
+                        variant="mega"
+                        icon={<TiGroup size={16} />}
+                        text="Logins"
+                        to="/logins"
+                        className="text-black hover:text-blue-900"
+                      />
+                    )}
+                    {["1", "2"].includes(loginType) && (
+                      <MenuItem
+                        variant="mega"
+                        icon={<BadgeCheck size={16} />}
+                        text="Discount Approvals"
+                        to="/discount-approvals"
+                        className="text-black hover:text-blue-900"
+                      />
+                    )}
+                  </MenuGroup>
                   <MenuGroup title="Operations">
                     <MenuItem
                       variant="mega"
@@ -279,22 +326,6 @@ function Layout({ children }) {
           </div>
         )}
 
-        {/* <a
-          href="/orders"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("/orders", { state: { autoSelectTable: "Take Away" } });
-          }}
-          className={
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all duration-150 cursor-pointer " +
-            (location.pathname === "/orders" && location.state && location.state.autoSelectTable === "Take Away"
-              ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
-              : "text-gray-900 hover:bg-gray-100 hover:text-blue-900")
-          }
-        >
-          <FaCarrot size={16} /> Take Away
-        </a> */}
-
         <a
           href="/orders"
           onClick={(e) => {
@@ -303,9 +334,9 @@ function Layout({ children }) {
           }}
           className={
             "flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold transition-all duration-150 cursor-pointer " +
-          (location.pathname === "/orders"
-            ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
-            : "text-gray-900 hover:bg-gray-100 hover:text-blue-900")
+            (location.pathname === "/orders"
+              ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
+              : "text-gray-900 hover:bg-gray-100 hover:text-blue-900")
           }
         >
           <ShoppingCart size={16} /> Orders
@@ -489,6 +520,26 @@ function Layout({ children }) {
                       {item.text}
                     </a>
                   ))}
+
+                  <a
+                    href="/log-details-report"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate("/log-details-report");
+                      setOpenDropdown(null);
+                    }}
+                    className={
+                      "flex items-center gap-3 px-4 py-2.5 text-sm transition-colors cursor-pointer " +
+                      (location.pathname === "/log-details-report"
+                        ? "bg-orange-50 text-orange-600 font-bold"
+                        : "text-black hover:bg-gray-100 hover:text-blue-900 font-semibold")
+                    }
+                  >
+                    <span className={location.pathname === "/log-details-report" ? "text-orange-600" : "text-blue-600"}>
+                      <ClipboardList size={15} />
+                    </span>
+                    Log Details Report
+                  </a>
                 </>
               )}
             </div>
@@ -553,7 +604,7 @@ function Layout({ children }) {
             </div>
 
             <button
-              onClick={logout}
+              onClick={handleLogout}
               title="Logout"
               className="hidden md:flex items-center gap-1.5 bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors text-white shadow-sm"
             >
@@ -600,8 +651,8 @@ function Layout({ children }) {
                     <MenuItem icon={<FaRegIdCard size={16} />} text="Accounts" to="/accounts" className="text-black" />
                     <MenuItem icon={<Network size={16} />} text="Origins" to="/origins" className="text-black" />
                     {["1", "2"].includes(loginType) && (
-  <MenuItem icon={<TiGroup size={16} />} text="Logins" to="/logins" className="text-black" />
-)}
+                      <MenuItem icon={<TiGroup size={16} />} text="Logins" to="/logins" className="text-black" />
+                    )}
                     {["1", "2"].includes(loginType) && (
                       <MenuItem
                         icon={<BadgeCheck size={16} />}
@@ -633,21 +684,6 @@ function Layout({ children }) {
               </>
             )}
 
-            {/* <div
-              onClick={() => {
-                navigate("/orders", { state: { autoSelectTable: "Take Away" } });
-                setMenuOpen(false);
-              }}
-              className={
-                "flex items-center gap-2 py-2 px-2 rounded transition-colors cursor-pointer text-sm font-bold " +
-                (location.pathname === "/orders" && location.state && location.state.autoSelectTable === "Take Away"
-                  ? "bg-orange-50 text-orange-600"
-                  : "text-gray-900 hover:bg-gray-100")
-              }
-            >
-              <FaCarrot size={17} /> Take Away
-            </div> */}
-
             <div
               onClick={() => {
                 navigate("/orders", { state: {} });
@@ -655,19 +691,34 @@ function Layout({ children }) {
               }}
               className={
                 "flex items-center gap-2 py-2 px-2 rounded transition-colors cursor-pointer text-sm font-bold " +
-              (location.pathname === "/orders"
-                ? "bg-orange-50 text-orange-600"
-                : "text-gray-900 hover:bg-gray-100")
-                 }
+                (location.pathname === "/orders"
+                  ? "bg-orange-50 text-orange-600"
+                  : "text-gray-900 hover:bg-gray-100")
+              }
             >
               <ShoppingCart size={17} /> Orders
             </div>
 
-            <MenuItem icon={<LuSoup size={17} />} text="Kitchen" to="/kots-by-kitchen" className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold" />
+            <MenuItem
+              icon={<LuSoup size={17} />}
+              text="Kitchen"
+              to="/kots-by-kitchen"
+              className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold"
+            />
             {loginType !== "4" && (
-              <MenuItem icon={<CreditCard size={17} />} text="Checkout" to="/checkout" className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold" />
+              <MenuItem
+                icon={<CreditCard size={17} />}
+                text="Checkout"
+                to="/checkout"
+                className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold"
+              />
             )}
-            <MenuItem icon={<Banknote size={17} />} text="Payments" to="/payments" className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold" />
+            <MenuItem
+              icon={<Banknote size={17} />}
+              text="Payments"
+              to="/payments"
+              className="flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-100 transition-colors cursor-pointer text-sm text-gray-900 font-bold"
+            />
 
             <button
               onClick={() => toggleDropdown("reports")}
@@ -746,6 +797,12 @@ function Layout({ children }) {
                       to="/account-ledger"
                       className="text-black"
                     />
+                    <MenuItem
+                      icon={<ClipboardList size={16} />}
+                      text="Log Details Report"
+                      to="/log-details-report"
+                      className="text-black"
+                    />
                   </>
                 )}
               </div>
@@ -762,7 +819,7 @@ function Layout({ children }) {
                 </div>
               </div>
               <button
-                onClick={logout}
+                onClick={handleLogout}
                 className="flex items-center gap-2 bg-red-600 hover:bg-red-700 px-3 py-2 rounded-lg w-full text-sm font-semibold transition-colors text-white shadow-sm"
               >
                 <LogOut size={16} /> Logout

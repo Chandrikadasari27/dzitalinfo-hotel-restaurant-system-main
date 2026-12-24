@@ -7,6 +7,10 @@ import { FaCopy, FaCheck } from "react-icons/fa";
 import { getRenewalStatus } from "../utils/renewal";
 import RenewalNotice from "../components/RenewalNotice";
 import FaceVerifyModal from "./FaceVerifyModal";
+import { recordLoginActivity } from "../utils/activityLog";
+
+const API_KEY = "dzital_key";
+const API_PSWD = "Hibujji@123";
 
 function Login() {
   const navigate = useNavigate();
@@ -18,9 +22,13 @@ function Login() {
   const [companyName, setCompanyName] = useState("");
   const [biometricType, setBiometricType] = useState("");
   const [copied, setCopied] = useState(false);
-  const qrCanvasRef = useRef(null);
   const [renewalModal, setRenewalModal] = useState({ show: false, info: null, company: null });
-    const [showMenuQr, setShowMenuQr] = useState(false);
+  const [showMenuQr, setShowMenuQr] = useState(false);
+  const [pendingFace, setPendingFace] = useState(null);
+  const [menuCopied, setMenuCopied] = useState(false);
+
+  const qrCanvasRef = useRef(null);
+  const menuQrRef = useRef(null);
 
   useEffect(() => {
     setShowMenuQr(false);
@@ -30,7 +38,7 @@ function Login() {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=branches&transac=get&client_code=${encodeURIComponent(clientCode)}`
+          `${API_BASE}?key=${encodeURIComponent(API_KEY)}&pswd=${encodeURIComponent(API_PSWD)}&table=branches&transac=get&client_code=${encodeURIComponent(clientCode)}`
         );
         const result = await res.json();
         const branches = Array.isArray(result) ? result : result.data || [];
@@ -50,7 +58,7 @@ function Login() {
   }, [clientCode]);
 
   useEffect(() => {
-	  setBiometricType("");
+    setBiometricType("");
     if (!clientCode) {
       setCompanyName("");
       return;
@@ -58,13 +66,13 @@ function Login() {
 
     const fetchCompany = async () => {
       try {
-        const apiUrl = `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=${clientCode}`;
+        const apiUrl = `${API_BASE}?key=${encodeURIComponent(API_KEY)}&pswd=${encodeURIComponent(API_PSWD)}&table=company&transac=get&client_code=${encodeURIComponent(clientCode)}`;
         const response = await fetch(apiUrl);
         const result = await response.json();
 
         if (result.status === "ok" && result.data.length > 0) {
-          setCompanyName(result.data[0].company_name);
-		            const c = result.data[0];
+          const c = result.data[0];
+          setCompanyName(c.company_name);
           setBiometricType(c.biometric_enabled === "Yes" ? c.biometric_type : "");
         } else {
           setCompanyName("");
@@ -81,9 +89,6 @@ function Login() {
 
     return () => clearTimeout(delayDebounce);
   }, [clientCode]);
-    const [pendingFace, setPendingFace] = useState(null);
-
-  
 
   const proceedAfterLogin = (company) => {
     const info = getRenewalStatus(company);
@@ -94,23 +99,46 @@ function Login() {
     }
   };
 
-    const handleFaceSuccess = () => {
-    const { userType, userBranch, company } = pendingFace;
-    setPendingFace(null);
-    login(username, userType, userBranch, clientCode);
-    proceedAfterLogin(company);
+  const completeLoginSession = async (userInfo, companyData) => {
+    const { userId = 0, userName, userType, userBranch } = userInfo;
+    login(userName, userType, userBranch, clientCode);
+
+    try {
+      const apiUrl = `${API_BASE}?client_code=${encodeURIComponent(clientCode)}`;
+      await recordLoginActivity({
+        apiUrl,
+        apiKey: API_KEY,
+        apiPswd: API_PSWD,
+        user: {
+          id: userId,
+          login_name: userName,
+          login_type: userType,
+          branch: userBranch,
+        },
+      });
+    } catch (err) {
+      console.error("Failed to record login activity:", err);
+    }
+
+    proceedAfterLogin(companyData);
   };
 
+  const handleFaceSuccess = async () => {
+    if (!pendingFace) return;
+    const { userId, userName, userType, userBranch, company } = pendingFace;
+    setPendingFace(null);
+    await completeLoginSession({ userId, userName, userType, userBranch }, company);
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    const API_URL = `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=check_login&client_code=${clientCode}`;
+    const loginUrl = `${API_BASE}?key=${encodeURIComponent(API_KEY)}&pswd=${encodeURIComponent(API_PSWD)}&transac=check_login&client_code=${encodeURIComponent(clientCode)}`;
 
     try {
-      const response = await fetch(API_URL, {
+      const response = await fetch(loginUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -123,33 +151,36 @@ function Login() {
 
       if (result.status === "ok") {
         const parsed = JSON.parse(result.data);
-        const userType = parsed[0].login_type;
-        const userBranch = parsed[0].branch || "";
-        
+        const userRow = parsed[0] || {};
+        const userId = userRow.id ?? 0;
+        const userType = userRow.login_type;
+        const userBranch = userRow.branch || "";
 
         // fetch fresh company data to check renewal
         let company = null;
         try {
           const cr = await fetch(
-            `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=${clientCode}`
+            `${API_BASE}?key=${encodeURIComponent(API_KEY)}&pswd=${encodeURIComponent(API_PSWD)}&table=company&transac=get&client_code=${encodeURIComponent(clientCode)}`
           );
           const cj = await cr.json();
           if (cj.status === "ok" && cj.data?.length > 0) company = cj.data[0];
-        } catch (e) {
-          console.error("Renewal check failed:", e);
+        } catch (err) {
+          console.error("Renewal check failed:", err);
         }
 
-               const isFaceEnabled =
+        const isFaceEnabled =
           company?.biometric_enabled === "Yes" &&
           company?.biometric_type === "Face Recognition";
 
         if (isFaceEnabled) {
-          setPendingFace({ userType, userBranch, company });
+          setPendingFace({ userId, userName: username, userType, userBranch, company });
           return;
         }
 
-        login(username, userType, userBranch, clientCode);
-        proceedAfterLogin(company);
+        await completeLoginSession(
+          { userId, userName: username, userType, userBranch },
+          company
+        );
       } else {
         setError("Invalid username, password, or client workspace code ❌");
       }
@@ -160,11 +191,6 @@ function Login() {
       setLoading(false);
     }
   };
-
-  // Public self-order link for THIS client code — the :branch slot is
-  // filled with clientCode (never companyName). SelfOrderByOtp only ever
-  // uses this value as an opaque key for API calls; it fetches the real
-  // display name itself, so nothing else needs to change.
 
   const getAppBasePath = () => {
     const pathname = window.location.pathname.replace(/\/+$/, "");
@@ -182,7 +208,6 @@ function Login() {
     ? `${window.location.origin}${basePath}/menu/${encodeURIComponent(clientCode)}`
     : "";
 
-
   const handleCopyLink = async () => {
     if (!orderLink) return;
     try {
@@ -193,9 +218,6 @@ function Login() {
       console.error("Copy failed:", err);
     }
   };
-  
-  const menuQrRef = useRef(null);
-  const [menuCopied, setMenuCopied] = useState(false);
 
   const handleCopyMenuLink = async () => {
     if (!menuLink) return;
@@ -230,7 +252,7 @@ function Login() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-r from-blue-900 via-blue-800 to-orange-500 py-10">
-            {renewalModal.show && (
+      {renewalModal.show && (
         <RenewalNotice
           info={renewalModal.info}
           company={renewalModal.company}
@@ -238,7 +260,7 @@ function Login() {
           onClose={() => navigate("/dashboard")}
         />
       )}
-           {pendingFace && (
+      {pendingFace && (
         <FaceVerifyModal
           username={username}
           password={password}
@@ -247,7 +269,7 @@ function Login() {
           onCancel={() => setPendingFace(null)}
         />
       )}
-<div className="bg-white rounded-2xl shadow-2xl p-8 w-96">
+      <div className="bg-white rounded-2xl shadow-2xl p-8 w-96">
         <h1 className="text-3xl font-bold text-center text-blue-800 mb-6">
           {companyName || "Dzitalinfo Restaurant"}
         </h1>
@@ -294,7 +316,7 @@ function Login() {
               className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
-                    {biometricType && (
+          {biometricType && (
             <div className="w-full text-center py-2 rounded-lg border border-orange-400 bg-orange-50 text-blue-800 font-semibold">
               {biometricType === "Thumb" ? "👍" : "🙂"} {biometricType}
             </div>
@@ -312,9 +334,6 @@ function Login() {
           </button>
         </form>
 
-        {/* Customer self-order entry point: QR + download + copyable link.
-            Only shown once we've resolved a companyName for this client_code,
-            so the link always matches the restaurant that's currently entered. */}
         {companyName && (
           <div className="mt-6 pt-6 border-t border-gray-200 text-center">
             <p className="text-sm font-semibold text-gray-700 mb-3">
@@ -354,7 +373,7 @@ function Login() {
             <p className="text-xs text-gray-400 mt-2">
               {copied
                 ? "Link copied!"
-                                : "Scan or copy link to place order without login"}
+                : "Scan or copy link to place order without login"}
             </p>
           </div>
         )}

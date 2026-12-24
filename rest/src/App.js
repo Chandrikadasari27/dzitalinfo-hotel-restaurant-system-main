@@ -43,6 +43,8 @@ import ItemWiseReport from "./pages/ItemWiseReport";
 import ServiceTypes from "./pages/ServiceTypes";
 import SelfOrderByOtp from "./pages/SelfOrderByOtp";
 import MenuPage from "./pages/MenuPage";
+import LogDetailsReport from "./pages/LogDetailsReport";
+import Layout from "./components/Layout";
 
 // 🚫 Simple fallback for any path that doesn't match a defined route
 // (remember: <BrowserRouter basename="/dzitalinfo-restaurant"> in index.js
@@ -411,7 +413,21 @@ function App() {
 
         {/* 🚫 Catch-all: anything not matched above shows a proper 404
             instead of a blank screen. */}
+        <Route
+          path="/log-details-report"
+          element={
+            <ProtectedRoute>
+              <Layout>
+                <LogDetailsReport />
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* 🚫 Catch-all: anything not matched above shows a proper 404
+            instead of a blank screen. */}
         <Route path="*" element={<NotFound />} />
+
       </Routes>
     </AuthProvider>
   );
