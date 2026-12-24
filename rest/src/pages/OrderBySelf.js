@@ -400,7 +400,7 @@ const payload = kotItems.map((item) => ({
       const roomQuery = urlRoom ? `&room_no=${encodeURIComponent(urlRoom)}` : "";
 
       const res = await fetch(
-        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&username=self_order&branch=${encodeURIComponent(
+        `${API_BASE}?key=dzital_key&pswd=Hibujji@123&transac=insert_kot&is_self_order=1&username=self_order&branch=${encodeURIComponent(
           branch
         )}&order_ref=${orderRef}&service_type_name=${encodeURIComponent(
           selectedTable.service_type_name || "Dine In"
