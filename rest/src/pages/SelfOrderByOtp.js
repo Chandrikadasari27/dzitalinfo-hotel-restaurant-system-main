@@ -76,10 +76,10 @@ const { urlRoom, urlService } = useMemo(() => {
   ============================================================ */
   const LOCK_KEY = `selfOrderTableLock:${clientCode}`;
   const [lockedTable, setLockedTable] = useState(null); // { tableName, serviceType, mobile, token }
-  
-  const displayTableLabel = urlRoom
-    ? `ROOM ${urlRoom}`
-    : selectedTable?.name || lockedTable?.tableName || "";
+
+const displayTableLabel = urlRoom
+  ? `ROOM ${urlRoom}`
+  : selectedTable?.name || lockedTable?.tableName || "";
 
   const readLock = () => {
     try {
