@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useHref } from "react-router-dom";
 import { API_BASE } from "../api/config";
 import Layout from "../components/Layout";
 import {
@@ -50,6 +51,8 @@ function Sales() {
   const [activeLogins, setActiveLogins] = useState([]);
   const [selectedLogin, setSelectedLogin] = useState("");
 
+  // includes the app base path from index.js (works on local, live and Codespaces)
+  const billBase = useHref("/bill-print");
   const [reprintModal, setReprintModal] = useState(false);
   const [reprintReason, setReprintReason] = useState("");
   const [selectedSale, setSelectedSale] = useState(null);
@@ -256,6 +259,7 @@ function Sales() {
         name: item.customer_name || "",
         mobile: item.customer_mobile || "",
         table: item.table_name || "",
+        room: item.room || "",
         updated_by_name: item.updated_by_name || "",
         taxable: parseFloat(item.invoice_taxable) || 0,
         tax: parseFloat(item.invoice_tax_amt) || 0,
@@ -395,6 +399,9 @@ function Sales() {
         Cell: ({ row }) => (
           <div>
             <div>{row.original.table}</div>
+            {row.original.room && (
+              <div className="text-xs font-semibold text-blue-800">Room {row.original.room}</div>
+            )}
             <div className="text-xs text-gray-500">By: {row.original.updated_by_name}</div>
           </div>
         ),
@@ -440,7 +447,7 @@ function Sales() {
             </button>
             <button
               onClick={() => {
-                const shareUrl = `${window.location.origin}/dzitalinfo-restaurant/bill-print/${row.original.transaction_number}${clientCode ? `?client_code=${encodeURIComponent(clientCode)}` : ""}`;
+                const shareUrl = `${window.location.origin}${billBase}/${row.original.transaction_number}${clientCode ? `?client_code=${encodeURIComponent(clientCode)}` : ""}`;
                 if (row.original.mobile) {
                   const waUrl = `https://wa.me/${row.original.mobile}?text=Here%20is%20your%20bill:%20${encodeURIComponent(
                     shareUrl
@@ -847,7 +854,7 @@ function Sales() {
                       );
 
                       window.open(
-                        `/dzitalinfo-restaurant/bill-print/${selectedSale.transaction_number}${clientCode ? `?client_code=${encodeURIComponent(clientCode)}` : ""}`,
+                        `${billBase}/${selectedSale.transaction_number}${clientCode ? `?client_code=${encodeURIComponent(clientCode)}` : ""}`,
                         "_blank"
                       );
 
