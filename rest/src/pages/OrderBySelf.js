@@ -37,19 +37,23 @@ function OrderBySelf() {
   };
 
   const [auth, setAuth] = useState(() => {
-    const saved = readStore(AUTH_KEY) || readStore(LOCK_KEY);
+    // sessionStorage lasts only for this tab: a new scan or new tab asks again
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(AUTH_KEY));
+    } catch {}
     return saved?.name && saved?.mobile && saved?.token
       ? { name: saved.name, mobile: saved.mobile, token: saved.token }
       : null;
   });
 
   const handleVerified = (data) => {
-    localStorage.setItem(AUTH_KEY, JSON.stringify(data));
+    sessionStorage.setItem(AUTH_KEY, JSON.stringify(data));
     setAuth(data);
   };
 
   const clearAuth = () => {
-    localStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_KEY);
     localStorage.removeItem(LOCK_KEY);
     setAuth(null);
   };
@@ -317,7 +321,7 @@ const urlRoom = (searchParams.get("room") || searchParams.get("room_no") || "").
         ) {
           try {
             localStorage.removeItem(LOCK_KEY);
-            localStorage.removeItem(AUTH_KEY);
+            sessionStorage.removeItem(AUTH_KEY);
           } catch {}
           const qs = urlRoom ? `?room=${encodeURIComponent(urlRoom)}` : "";
           navigate(`/order-page/${encodeURIComponent(clientCode)}${qs}`, {
