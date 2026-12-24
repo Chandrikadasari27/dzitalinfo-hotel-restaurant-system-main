@@ -19,7 +19,7 @@ export function clearActiveLoginSession() {
 
 export async function recordLoginActivity({ apiUrl, apiKey, apiPswd, user }) {
   const now = new Date();
-  const createdDate = now.toISOString().slice(0, 10);
+  const createdDate = now.toLocaleDateString("en-CA"); // local date
   const createdTime = now.toTimeString().slice(0, 8);
 
   const payload = {
@@ -36,7 +36,8 @@ export async function recordLoginActivity({ apiUrl, apiKey, apiPswd, user }) {
   };
 
   const url = `${apiUrl}?key=${encodeURIComponent(apiKey)}&pswd=${encodeURIComponent(apiPswd)}&transac=insert_log_details`;
-  const res = await fetch(url, {
+  coconst sep = apiUrl.includes("?") ? "&" : "?";
+const url = `${apiUrl}${sep}key=${encodeURIComponent(apiKey)}&pswd=${encodeURIComponent(apiPswd)}&transac=insert_log_details`;nst res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -54,4 +55,35 @@ export async function recordLoginActivity({ apiUrl, apiKey, apiPswd, user }) {
   });
 
   return data;
+
+  export async function recordLogoutActivity({ apiBase, apiKey, apiPswd, clientCode, userName }) {
+  const session = getActiveLoginSession();
+  clearActiveLoginSession();
+
+  const now = new Date();
+  const params = new URLSearchParams({
+    key: apiKey,
+    pswd: apiPswd,
+    client_code: clientCode,
+    transac: "update_logout_details",
+  });
+
+  try {
+    const res = await fetch(`${apiBase}?${params}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        log_id: session?.logId || 0,
+        user_name: session?.userName || userName,
+        logout_date: now.toLocaleDateString("en-CA"),
+        logout_time: now.toTimeString().slice(0, 8),
+      }),
+    });
+    const data = await res.json();
+    if (data.status !== "ok") console.error("Logout log failed:", data.message);
+  } catch (err) {
+    console.error("Logout log failed:", err);
+  }
+}
 }
