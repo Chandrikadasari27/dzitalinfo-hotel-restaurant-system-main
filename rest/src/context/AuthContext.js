@@ -1,22 +1,21 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { API_BASE } from "../api/config";
 import { useNavigate } from "react-router-dom";
+import { recordLogoutActivity } from "../utils/activityLog";
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(true); // ✅ Add this
+  const [isLoading, setIsLoading] = useState(true);
   const [username, setUsername] = useState("");
   const [loginType, setLoginType] = useState("");
   const [branch, setBranch] = useState("");
   const [companyName, setCompanyName] = useState("");
-  
-  // 🌟 Standardized Storage Target: 'clientCode'
   const [clientCode, setClientCode] = useState(() => {
     return localStorage.getItem("clientCode") || "";
   });
-  
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -25,26 +24,23 @@ export function AuthProvider({ children }) {
         setCompanyName("");
         return;
       }
-      
+
       try {
         const response = await fetch(
-          `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=${clientCode}`
+          `${API_BASE}?key=dzital_key&pswd=Hibujji@123&table=company&transac=get&client_code=${encodeURIComponent(clientCode)}`
         );
         const result = await response.json();
         if (result.status === "ok" && result.data.length > 0) {
           setCompanyName(result.data[0].company_name);
         } else {
-          setCompanyName(""); 
+          setCompanyName("");
         }
       } catch (err) {
         console.error("Error fetching company:", err);
       }
     };
 
-    const delayDebounce = setTimeout(() => {
-      fetchCompany();
-    }, 300);
-
+    const delayDebounce = setTimeout(fetchCompany, 300);
     return () => clearTimeout(delayDebounce);
   }, [clientCode]);
 
@@ -53,7 +49,7 @@ export function AuthProvider({ children }) {
     const storedUser = localStorage.getItem("username");
     const storedType = localStorage.getItem("loginType");
     const storedBranch = localStorage.getItem("branch");
-    const storedClient = localStorage.getItem("clientCode"); // 🌟 Read using standard case
+    const storedClient = localStorage.getItem("clientCode");
 
     if (storedAuth === "true" && storedUser) {
       setIsAuthenticated(true);
@@ -61,7 +57,8 @@ export function AuthProvider({ children }) {
       setLoginType(storedType || "");
       setBranch(storedBranch || "");
       if (storedClient) setClientCode(storedClient);
-    } setIsLoading(false); // ✅ Finished checking storage
+    }
+    setIsLoading(false);
   }, []);
 
   const login = (user, type, branchName, verifiedClientCode) => {
@@ -75,10 +72,19 @@ export function AuthProvider({ children }) {
     localStorage.setItem("username", user);
     localStorage.setItem("loginType", type);
     localStorage.setItem("branch", branchName || "");
-    localStorage.setItem("clientCode", verifiedClientCode); // 🌟 Write standard case
+    localStorage.setItem("clientCode", verifiedClientCode);
   };
 
   const logout = () => {
+    // Save logout time before the values are cleared
+    recordLogoutActivity({
+      apiBase: API_BASE,
+      apiKey: "dzital_key",
+      apiPswd: "Hibujji@123",
+      clientCode,
+      userName: username,
+    });
+
     setIsAuthenticated(false);
     setUsername("");
     setLoginType("");
@@ -90,23 +96,24 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("username");
     localStorage.removeItem("loginType");
     localStorage.removeItem("branch");
-    localStorage.removeItem("clientCode"); // 🌟 Clear standard case
-    
-    navigate("/"); 
+    localStorage.removeItem("clientCode");
+
+    navigate("/");
   };
 
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated,isLoading,
+        isAuthenticated,
+        isLoading,
         username,
         loginType,
         branch,
-        clientCode,       
-        setClientCode,    
+        clientCode,
+        setClientCode,
         login,
         logout,
-        companyName
+        companyName,
       }}
     >
       {children}
